@@ -1,0 +1,41 @@
+@startuml
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam ranksep 24
+skinparam nodesep 24
+skinparam defaultFontName "DejaVu Serif"
+skinparam defaultFontSize 11.5
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 9.5
+skinparam RectangleBorderColor #222222
+skinparam RectangleBorderThickness 1.0
+
+rectangle "Videos\n(2+ views)" as vid #F2F2F2
+rectangle "1. 2D Pose\nRTMPose" as p2d #FFFFFF
+rectangle "2. Time Sync\nVertical speed" as sync #FFFFFF
+rectangle "3. Person Match\nReprojection" as assoc #FFFFFF
+
+rectangle "3D Markers\n(65 pts, .trc)" as trc #F2F2F2
+rectangle "6. Augmentation\nOpenCap LSTM" as aug #FFFFFF
+rectangle "5. Filtering\nHampel + 6 Hz" as filt #FFFFFF
+rectangle "4. Triangulation\nWeighted DLT" as tri #FFFFFF
+rectangle "Calibration\n(.toml)" as cal #F2F2F2
+
+vid -right-> p2d
+p2d -right-> sync : 2D keypoints
+sync -right-> assoc : shifted 2D
+
+vid -[hidden]down-> trc
+p2d -[hidden]down-> aug
+sync -[hidden]down-> filt
+assoc -down-> tri : matched 2D
+
+cal -left-> assoc
+cal -left-> tri
+
+tri -left-> filt : 22 raw 3D
+filt -left-> aug : 22 smooth 3D
+aug -left-> trc : +height, mass
+@enduml

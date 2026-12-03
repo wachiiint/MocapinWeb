@@ -1,0 +1,30 @@
+@startuml
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam ranksep 22
+skinparam nodesep 22
+skinparam defaultFontName "DejaVu Serif"
+skinparam defaultFontSize 11.5
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 9.5
+skinparam RectangleBorderColor #222222
+skinparam RectangleBorderThickness 1.0
+
+rectangle "3D Markers\n(*_LSTM.trc)" as trc #F2F2F2
+rectangle "Generic Model\n(OpenSim .osim)" as gen #F2F2F2
+rectangle "Height, Mass\n(m, kg)" as hm #F2F2F2
+
+rectangle "1. Frame Filter\nDrop >90 deg crouch" as filt #FFFFFF
+rectangle "2. Segment Ratios\n50% trimmed mean" as ratio #FFFFFF
+rectangle "3. OpenSim ScaleTool\nScale bones & mass" as tool #FFFFFF
+rectangle "Scaled Model\n(*_LSTM.osim)" as out #F2F2F2
+
+trc -right-> filt
+filt -right-> ratio : upright frames
+gen -down-> ratio : reference lengths
+ratio -right-> tool : X/Y/Z ratios
+hm -down-> tool
+tool -right-> out
+@enduml

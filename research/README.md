@@ -48,10 +48,12 @@ bash scripts/setup_demo.sh 4              # 4 cameras
 - Keeps only the first 2 cameras by default, or all 4 if passed `4`
 
 ### Run
-[Anti-Slop: 20% - @wachi - didnt try]
+[Anti-Slop: 80% - @wachi @duckin - already tried]
+
+- Main pipeline
 ```bash
 # 1. Video -> 3D markers
-python src/pose/pose2sim.py --height 1.72             # -> target/pose-3d/*_LSTM.trc
+python src/pose/pose2sim.py --height 1.72 --mass 70   # -> target/pose-3d/*_LSTM.trc
 xdg-open viewer/trc.html                              # [OPTIONAL] pick *_LSTM.trc (orange = keypoint, blue = augmented)
 
 # 2. Scale model + Inverse Kinematics
@@ -61,6 +63,13 @@ xdg-open viewer/mot.html                              # [OPTIONAL] pick *.mot (j
 
 # 3. Clean generated files
 bash scripts/clean.sh                                 # remove target/ (pass --all to also remove data/)
+```
+
+- Pipeline Doc
+```bash
+# Render pipeline doc
+plantuml -tpng diagrams/*.puml                        # [OPTIONAL] re-render diagrams if .puml changed
+typst compile pipeline.typ                            # -> pipeline.pdf
 ```
 
 > (Optional) To visualize 3D skeleton and muscles (`.osim` + `.mot`): use [OpenSim GUI](https://github.com/opensim-org/opensim-gui).
@@ -76,7 +85,7 @@ bash scripts/clean.sh                                 # remove target/ (pass --a
 
 | Step | Script | Input | Output |
 |---|---|---|---|
-| 1. Pose + Triangulation | `src/pose/pose2sim.py` | `videos/*.mp4`, `calibration/*.toml`, `--height` | `target/pose-3d/*_LSTM.trc` |
+| 1. Pose + Triangulation | `src/pose/pose2sim.py` | `videos/*.mp4`, `calibration/*.toml`, `--height`, `--mass` | `target/pose-3d/*_LSTM.trc` |
 | 2. Model Scaling | `src/opensim/scale.py` | `*_LSTM.trc`, `--height`, `--mass` | `target/kinematics/*.osim` |
 | 3. Inverse Kinematics | `src/opensim/ik.py` | `*_LSTM.trc`, `*.osim` | `target/kinematics/*.mot` |
 

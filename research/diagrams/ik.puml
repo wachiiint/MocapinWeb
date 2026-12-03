@@ -1,0 +1,26 @@
+@startuml
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam ranksep 22
+skinparam nodesep 24
+skinparam defaultFontName "DejaVu Serif"
+skinparam defaultFontSize 11.5
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 9.5
+skinparam RectangleBorderColor #222222
+skinparam RectangleBorderThickness 1.0
+
+rectangle "3D Markers\n(*_LSTM.trc)" as trc #F2F2F2
+rectangle "Scaled Model\n(*_LSTM.osim)" as osim #F2F2F2
+rectangle "Marker Weights\n(LSTM IK XML)" as xml #F2F2F2
+
+rectangle "OpenSim IK Solver\nWeighted least-squares per frame" as solver #FFFFFF
+rectangle "Joint Angles\n(62 DOF, *.mot)" as mot #F2F2F2
+
+trc -right-> solver : target marker positions
+osim -down-> solver : joints & constraints
+xml -up-> solver : lower limb w=30,\nupper body w=5
+solver -right-> mot
+@enduml

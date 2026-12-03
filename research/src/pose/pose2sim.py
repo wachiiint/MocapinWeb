@@ -87,7 +87,7 @@ def main() -> None:
     parser.add_argument("data", nargs="?", type=Path, default=RESEARCH_DIR / "data", help="input folder (default: data/)")
     parser.add_argument("--target", type=Path, default=RESEARCH_DIR / "target", help="output folder (default: target/)")
     parser.add_argument("--height", type=float, required=True, help="metres (used by LSTM marker augmenter)")
-    parser.add_argument("--mass", type=float, default=70.0, help="kg (optional, unused until scaling)")
+    parser.add_argument("--mass", type=float, required=True, help="kg (used by LSTM marker augmenter)")
     args = parser.parse_args()
 
     data_dir = args.data.resolve()

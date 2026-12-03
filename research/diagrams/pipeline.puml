@@ -1,0 +1,32 @@
+@startuml
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam ranksep 26
+skinparam nodesep 26
+skinparam defaultFontName "DejaVu Serif"
+skinparam defaultFontSize 11
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 9.5
+skinparam RectangleBorderColor #222222
+skinparam RectangleBorderThickness 1.0
+
+rectangle "Input Data\n(videos, calibration)" as data #F2F2F2
+rectangle "1. Pose2Sim\n2D pose to 3D markers" as pose #FFFFFF
+rectangle "2. Scaling\nResize generic skeleton" as scale #FFFFFF
+rectangle "3. Inverse Kinematics\nSolve joint angles" as ik #FFFFFF
+rectangle "4. Fmax (planned)\nSet muscle strength" as fmax #FAFAFA;line.dashed
+rectangle "5. Dynamics (planned)\nGRF & muscle forces" as grf #FAFAFA;line.dashed
+rectangle "6. DCR & Metrics (planned)\nStrain, ROM, timing" as metrics #FAFAFA;line.dashed
+
+data -down-> pose : .mp4, .toml
+pose -down-> scale : 3D markers (.trc)
+pose -down-> ik : .trc (required)
+scale -down-> ik : scaled .osim (required)
+scale -down-> fmax : scaled .osim\n+ MRI JSON
+scale .down.> grf : no MRI (skip Fmax,\nkeep generic Fmax)
+ik -down-> grf : joint angles (.mot)
+fmax -down-> grf : personal .osim
+grf -down-> metrics : GRF, muscle forces
+@enduml
