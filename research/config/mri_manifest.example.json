@@ -1,0 +1,17 @@
+{
+  "specific_tension_n_per_cm2": 60.0,
+  "muscles": {
+    "rectus_femoris_r": { "volume_cm3": 165.0, "fat_fraction": 0.16 },
+    "rectus_femoris_l": { "volume_cm3": 152.0, "fat_fraction": 0.19 },
+    "vastus_lateralis_r": { "volume_cm3": 510.0, "fat_fraction": 0.18 },
+    "vastus_lateralis_l": { "volume_cm3": 470.0, "fat_fraction": 0.21 },
+    "gluteus_maximus_r": { "volume_cm3": 660.0, "fat_fraction": 0.22 },
+    "gluteus_maximus_l": { "volume_cm3": 615.0, "fat_fraction": 0.25 },
+    "gastrocnemius_medialis_r": { "volume_cm3": 195.0, "fat_fraction": 0.14 },
+    "gastrocnemius_medialis_l": { "volume_cm3": 185.0, "fat_fraction": 0.16 },
+    "soleus_r": { "volume_cm3": 360.0, "fat_fraction": 0.15 },
+    "soleus_l": { "volume_cm3": 345.0, "fat_fraction": 0.17 },
+    "tibialis_anterior_r": { "volume_cm3": 105.0, "fat_fraction": 0.11 },
+    "tibialis_anterior_l": { "volume_cm3": 100.0, "fat_fraction": 0.12 }
+  }
+}

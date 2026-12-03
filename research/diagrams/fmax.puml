@@ -1,0 +1,29 @@
+@startuml
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam ranksep 24
+skinparam nodesep 24
+skinparam defaultFontName "DejaVu Serif"
+skinparam defaultFontSize 11.5
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 9.5
+skinparam RectangleBorderColor #222222
+skinparam RectangleBorderThickness 1.0
+
+rectangle "Scaled Model\n(*_LSTM.osim)" as osim #F2F2F2
+rectangle "MRI Manifest\n(optional JSON)" as mri #F2F2F2
+rectangle "Muscle Map\n(config/muscle_map.json)" as map #F2F2F2
+
+rectangle "1. Head Split\nProportional to generic vol." as split #FFFFFF
+rectangle "2. Compute Fmax\nFmax = sigma0 (V cos theta / Lopt)(1 - FF)" as calc #FFFFFF
+rectangle "Personal Model\n(*_personal.osim + summary)" as out #F2F2F2
+
+mri -right-> split : V_m, FF_m
+map -down-> split : 1-to-N muscle names
+osim -down-> split : generic Fmax, Lopt, theta
+split -right-> calc : per-head V_i
+calc -right-> out : updated Fmax
+osim .down.> out : no MRI (pass-through,\nkeep generic Fmax)
+@enduml

@@ -39,7 +39,7 @@
 #align(center)[
   #text(size: 15.5pt, weight: "bold")[Markerless Motion Analysis: Research Pipeline]
   #v(0.5em)
-  #text(size: 10pt, fill: luma(80))[Technical Documentation · Stages 1–3]
+  #text(size: 10pt, fill: luma(80))[Technical Documentation · Stages 1–4]
 ]
 #v(1.0em)
 
@@ -47,7 +47,7 @@
 #v(-0.4em)
 #block(inset: (x: 1.4em))[
   #set text(size: 9.8pt)
-  This document describes the offline Python pipeline used to estimate 3D human motion and musculoskeletal loading from multi-camera video. Each stage runs as an independent script reading from `data/` and writing to `target/`. The sections below cover the full dataflow and the three implemented stages: Pose2Sim, Scaling, and Inverse Kinematics.
+  This document describes the offline Python pipeline used to estimate 3D human motion and musculoskeletal loading from multi-camera video. Each stage runs as an independent script reading from `data/` and writing to `target/`. The sections below cover the full dataflow and the four implemented stages: Pose2Sim, Scaling, Inverse Kinematics, and Fmax.
 ]
 #v(0.6em)
 
@@ -168,3 +168,37 @@ Marker weights come from Pose2Sim's bundled LSTM IK configuration. Lower-limb ma
 Temporary IK setup XMLs, `_ik_marker_errors.sto`, and stray `opensim.log` files are removed after execution. Joint rotations in `.mot` are stored in degrees and pelvis translations in metres. Curves and range-of-motion summaries can be inspected in `viewer/mot.html`, or replayed on the 3D skeleton in OpenSim GUI by loading `.osim` followed by `.mot`.
 
 On the 96-frame two-camera demo trial, Inverse Kinematics completes in roughly 5 to 9 seconds with per-frame marker RMS error between 2.3 cm and 8.7 cm. The largest single-marker residuals occur at upper-arm markers during fast arm motion, while lower-limb tracking stays tight.
+
+= Subject-Specific Muscle Capacity (Fmax)
+
+The scaled model from `scale.py` matches a subject's bone lengths and total mass, but every muscle still carries the generic maximum isometric force of a healthy young adult. In older or sarcopenic patients, reduced muscle volume and intramuscular fat lower true muscle strength. When MRI measurements are available, `fmax.py` replaces generic strength values in the `.osim` model so downstream dynamics and demand-to-capacity ratios reflect the patient's real capacity (@fig-fmax).
+
+#figure(
+  image("diagrams/fmax.png", width: 98%),
+  caption: [Dataflow inside `fmax.py`. When an MRI manifest is present, per-muscle volumes and fat fractions update `max_isometric_force`; otherwise the scaled model passes through unchanged.],
+) <fig-fmax>
+
+For each muscle $m$ reported in the MRI manifest, the script computes maximum isometric force from fat-corrected physiological cross-sectional area:
+
+$ F_m^max = sigma_0 dot (V_m cos theta_m) / L_m^"opt" dot (1 - "FF"_m) $
+
+Here $sigma_0$ is specific tension (default $60 "N/cm"^2$), $V_m$ is muscle volume in $"cm"^3$, $"FF"_m in [0, 1)$ is fat fraction, and $L_m^"opt"$ (in cm) and $theta_m$ (in radians) are read from the scaled OpenSim model. Because one MRI label can correspond to several OpenSim muscle heads (for example, `gluteus_maximus_r` maps to `glmax1_r`, `glmax2_r`, and `glmax3_r` in `config/muscle_map.json`), total MRI volume is divided across heads in proportion to each head's generic volume share so total volume is conserved.
+
+When no MRI manifest is provided, `fmax.py` skips the update, keeps the model's generic muscle strengths, and writes an identical `*_personal.osim` copy. Skipping MRI does not affect joint kinematics, but downstream muscle load sharing becomes generic and demand-to-capacity ratios can underestimate strain in weak patients.
+
+== Interface and Demo Result
+
+@tab-fmax summarizes the script interface. If `--manifest` is omitted, the script automatically checks `data/mri_manifest.json` and falls back to generic pass-through when absent.
+
+#figure(
+  booktabs(
+    ([Field], [Details]),
+    ([Script], [`src/opensim/fmax.py`]),
+    ([Inputs], [`target/kinematics/*_LSTM.osim`, `config/muscle_map.json`, optional MRI manifest JSON]),
+    ([Outputs], [`target/kinematics/*_personal.osim`, `target/kinematics/fmax_summary.json`, logs in `target/logs.txt`]),
+    ([Arguments], [`--target` (default `target/`), `--manifest` (optional, default `data/mri_manifest.json` if present)]),
+  ),
+  caption: [Interface summary for the Fmax stage.],
+) <tab-fmax>
+
+On the example manifest in `config/mri_manifest.example.json` (12 bilateral MRI muscles mapped to 16 OpenSim heads), `recfem_r` drops from 2191.7 N generic to 1052.3 N (48%, fat fraction 16%), and `gluteus_maximus_r` conserves its 660 $"cm"^3$ total volume across `glmax1_r`, `glmax2_r`, and `glmax3_r` at 52% of generic strength. Generic versus personalized muscle strengths and fat fractions can be inspected in `viewer/fmax.html`.
