@@ -3,64 +3,137 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fmax viewer</title>
+  <title>Muscle strength viewer</title>
   <style>
-    :root { --bg: #fafafa; --fg: #222; --muted: #777; --grid: #e2e2e2; --card: #fff;
-            --gen: #cbd5e1; --r: #d9480f; --l: #1971c2; --c: #2f9e44; }
+    :root {
+      --bg: #ffffff; --panel: #f4f8fc; --fg: #0f172a; --muted: #475569; --grid: #e2e8f0;
+      --accent: #0b65ff; --gen: #cbd5e1; --r: #d9480f; --l: #0b65ff; --c: #1f8a5b;
+    }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #18181b; --fg: #eee; --muted: #888; --grid: #2e2e32; --card: #202024;
-              --gen: #3f3f46; --r: #ff922b; --l: #4dabf7; --c: #69db7c; }
+      :root {
+        --bg: #111318; --panel: #181b22; --fg: #f1f5f9; --muted: #94a3b8; --grid: #272c38;
+        --accent: #4c8dff; --gen: #3f4654; --r: #ff922b; --l: #4c8dff; --c: #51cf66;
+      }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font: 14px system-ui, sans-serif; background: var(--bg); color: var(--fg);
-           display: flex; flex-direction: column; height: 100vh; }
-    header { display: flex; gap: 10px; align-items: center; padding: 10px 16px; flex-wrap: wrap;
-             border-bottom: 1px solid var(--grid); }
+    ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    body {
+      margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--fg); display: flex; flex-direction: column; height: 100vh;
+    }
+    header {
+      display: flex; gap: 10px; align-items: center; padding: 10px 16px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--grid);
+    }
+    .file-btn {
+      display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px;
+      background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .file-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
     .tabs { display: flex; gap: 4px; }
-    .tabs button { border: 1px solid var(--grid); background: var(--card); color: var(--fg);
-                   padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; }
+    .tabs button {
+      border: 1px solid var(--grid); background: var(--bg); color: var(--fg);
+      padding: 5px 11px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+    }
     .tabs button.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
     .legend { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--muted); }
     .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
-    #info { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
-    main { flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
-    @media (max-width: 860px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 240px; } }
-    .chart-wrap { overflow-y: auto; padding: 8px 12px; }
+    #info { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; font-size: 12px; }
+    .context {
+      padding: 8px 16px; font-size: 13px; color: var(--muted); background: var(--panel);
+      border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 400px; min-height: 0; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 260px; } }
+    .chart-wrap { position: relative; overflow-y: auto; padding: 8px 12px; }
     canvas { display: block; width: 100%; }
-    aside { border-left: 1px solid var(--grid); overflow-y: auto; background: var(--card); }
+    .empty {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; pointer-events: none;
+    }
+    .empty-box {
+      max-width: 480px; width: 100%; padding: 20px 22px; border: 1px solid var(--grid);
+      border-radius: 14px; background: var(--panel);
+    }
+    .empty-box h2 { margin: 0 0 8px; font-size: 16px; }
+    .empty-box p { margin: 0; color: var(--muted); font-size: 13px; }
+    aside { border-left: 1px solid var(--grid); overflow-y: auto; background: var(--panel); scrollbar-color: var(--grid) transparent; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-    th, td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--grid); }
+    th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--grid); }
     th:first-child, td:first-child { text-align: left; }
-    th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 600; }
+    th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; z-index: 1; }
+    .name-row { font-weight: 600; color: var(--fg); }
+    .sub-id { display: block; font-size: 11px; color: var(--muted); }
   </style>
 </head>
 <body>
 <header>
-  <input type="file" id="file" accept=".json">
+  <label class="file-btn">Open fmax_summary.json<input type="file" id="file" accept=".json"></label>
   <div class="tabs" id="tabs"></div>
   <span class="legend">
-    <span><span class="dot" style="background:var(--gen)"></span>Generic</span>
+    <span><span class="dot" style="background:var(--gen)"></span>Healthy avg</span>
     <span><span class="dot" style="background:var(--r)"></span>Right</span>
     <span><span class="dot" style="background:var(--l)"></span>Left</span>
   </span>
-  <span id="info"></span>
+  <span id="info">No file loaded</span>
 </header>
+<div class="context">
+  <span>Maximum isometric pulling force in Newtons. Grey shows the healthy adult average; color shows this person after MRI volume and fat adjustment.</span>
+  <span id="summary"></span>
+</div>
 <main>
-  <div class="chart-wrap"><canvas id="plot"></canvas></div>
+  <div class="chart-wrap">
+    <canvas id="plot"></canvas>
+    <div class="empty" id="empty">
+      <div class="empty-box">
+        <h2>Muscle Capacity Viewer</h2>
+        <p>Load <code>target/kinematics/fmax_summary.json</code> to compare healthy average strength against MRI-personalized strength in Newtons.</p>
+      </div>
+    </div>
+  </div>
   <aside>
     <table>
-      <thead><tr><th>Muscle</th><th>Generic</th><th>Personal</th><th>%</th><th>FF%</th></tr></thead>
+      <thead><tr><th>Muscle</th><th>Avg</th><th>Personal</th><th>% Avg</th><th>Fat</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </aside>
 </main>
 <script>
 const SIDES = ['All', 'Right', 'Left'];
+const MUSCLE_NAMES = {
+  addbrev: 'Inner Thigh · Short Adductor', addlong: 'Inner Thigh · Long Adductor',
+  addmagDist: 'Inner Thigh · Great Adductor Distal', addmagIsch: 'Inner Thigh · Great Adductor Back',
+  addmagMid: 'Inner Thigh · Great Adductor Mid', addmagProx: 'Inner Thigh · Great Adductor Upper',
+  grac: 'Inner Thigh · Gracilis',
+  bflh: 'Outer Hamstring · Long Head', bfsh: 'Outer Hamstring · Short Head',
+  semimem: 'Inner Hamstring · Semimembranosus', semiten: 'Inner Hamstring · Semitendinosus',
+  recfem: 'Front Thigh · Rectus Femoris', vaslat: 'Outer Quad · Vastus Lateralis',
+  vasmed: 'Inner Quad · Vastus Medialis', vasint: 'Mid Quad · Vastus Intermedius',
+  glmax1: 'Glute Max · Upper', glmax2: 'Glute Max · Mid', glmax3: 'Glute Max · Lower',
+  glmed1: 'Side Hip · Glute Med Front', glmed2: 'Side Hip · Glute Med Mid', glmed3: 'Side Hip · Glute Med Back',
+  glmin1: 'Deep Hip · Glute Min Front', glmin2: 'Deep Hip · Glute Min Mid', glmin3: 'Deep Hip · Glute Min Back',
+  gasmed: 'Upper Calf · Inner Head', gaslat: 'Upper Calf · Outer Head', soleus: 'Lower Calf · Soleus',
+  tibant: 'Front Shin · Tibialis Anterior', tibpost: 'Deep Shin · Tibialis Posterior',
+  perlong: 'Outer Shin · Peroneus Longus', perbrev: 'Outer Shin · Peroneus Brevis',
+  edl: 'Front Shin · Toe Extensor', ehl: 'Front Shin · Big Toe Extensor',
+  fdl: 'Deep Calf · Toe Flexor', fhl: 'Deep Calf · Big Toe Flexor',
+  psoas: 'Hip Flexor · Psoas', iliacus: 'Hip Flexor · Iliacus',
+  sart: 'Front Thigh · Sartorius', tfl: 'Outer Hip · TFL', piri: 'Deep Hip · Piriformis',
+};
+function muscleLabel(id) {
+  const sideTag = id.endsWith('_r') ? ' R' : id.endsWith('_l') ? ' L' : '';
+  const stem = id.replace(/_[rl]$/, '');
+  return (MUSCLE_NAMES[stem] || id) + sideTag;
+}
+
 const canvas = document.getElementById('plot');
 const ctx = canvas.getContext('2d');
 const tabsEl = document.getElementById('tabs');
 const rowsEl = document.getElementById('rows');
 const infoEl = document.getElementById('info');
+const summaryEl = document.getElementById('summary');
+const emptyEl = document.getElementById('empty');
 
 let data = null;
 let side = 'All';
@@ -75,11 +148,13 @@ function filtered() {
 function render() {
   const items = filtered();
   const css = getComputedStyle(document.documentElement);
-  rowsEl.innerHTML = '';
+  rowsEl.textContent = '';
+  emptyEl.style.display = data ? 'none' : 'flex';
 
   if (!data) return;
   if (data.mode === 'generic' || !items.length) {
     infoEl.textContent = `${data.mode} mode · 0 muscles updated`;
+    summaryEl.textContent = '';
     canvas.style.height = '120px';
     canvas.width = canvas.clientWidth * devicePixelRatio;
     canvas.height = 120 * devicePixelRatio;
@@ -87,11 +162,11 @@ function render() {
     ctx.clearRect(0, 0, canvas.clientWidth, 120);
     ctx.fillStyle = css.getPropertyValue('--muted');
     ctx.font = '13px system-ui';
-    ctx.fillText('Generic Fmax pass-through (no MRI muscles overridden).', 12, 36);
+    ctx.fillText('Generic Fmax pass-through — no MRI muscles overridden.', 12, 36);
     return;
   }
 
-  const rowH = 26, pad = { l: 108, r: 58, t: 12, b: 22 };
+  const rowH = 30, pad = { l: 210, r: 58, t: 12, b: 24 };
   const h = pad.t + pad.b + items.length * rowH;
   const w = canvas.clientWidth;
   canvas.style.height = `${h}px`;
@@ -101,7 +176,7 @@ function render() {
   ctx.clearRect(0, 0, w, h);
 
   const maxF = Math.max(...items.flatMap(m => [m.generic_fmax_n, m.personal_fmax_n]), 100);
-  const pw = Math.max(w - pad.l - pad.r, 60);
+  const pw = Math.max(w - pad.l - pad.r, 80);
   const xOf = v => pad.l + (v / maxF) * pw;
 
   ctx.strokeStyle = css.getPropertyValue('--grid');
@@ -121,26 +196,35 @@ function render() {
 
     ctx.fillStyle = css.getPropertyValue('--fg');
     ctx.font = '12px system-ui';
-    ctx.fillText(m.opensim_muscle, 6, y + 15);
+    ctx.fillText(muscleLabel(m.opensim_muscle), 6, y + 17);
 
     ctx.fillStyle = css.getPropertyValue('--gen');
-    ctx.fillRect(pad.l, y + 4, (m.generic_fmax_n / maxF) * pw, 14);
+    ctx.fillRect(pad.l, y + 5, (m.generic_fmax_n / maxF) * pw, 15);
     ctx.fillStyle = col;
-    ctx.fillRect(pad.l, y + 7, (m.personal_fmax_n / maxF) * pw, 8);
+    ctx.fillRect(pad.l, y + 8, (m.personal_fmax_n / maxF) * pw, 9);
 
     ctx.fillStyle = css.getPropertyValue('--muted');
     ctx.font = '11px system-ui';
-    ctx.fillText(`${Math.round(m.ratio * 100)}%`, xOf(Math.max(m.generic_fmax_n, m.personal_fmax_n)) + 6, y + 15);
+    ctx.fillText(`${Math.round(m.ratio * 100)}%`, xOf(Math.max(m.generic_fmax_n, m.personal_fmax_n)) + 6, y + 17);
 
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${m.opensim_muscle}</td><td>${m.generic_fmax_n.toFixed(0)}</td>` +
-      `<td>${m.personal_fmax_n.toFixed(0)}</td><td>${Math.round(m.ratio * 100)}%</td>` +
-      `<td>${(m.fat_fraction * 100).toFixed(0)}%</td>`;
+    const tdName = document.createElement('td');
+    const top = document.createElement('div'); top.className = 'name-row'; top.textContent = muscleLabel(m.opensim_muscle);
+    const sub = document.createElement('span'); sub.className = 'sub-id'; sub.textContent = m.opensim_muscle;
+    tdName.append(top, sub);
+
+    const tdGen = document.createElement('td'); tdGen.textContent = `${m.generic_fmax_n.toFixed(0)} N`;
+    const tdPer = document.createElement('td'); tdPer.textContent = `${m.personal_fmax_n.toFixed(0)} N`;
+    const tdPct = document.createElement('td'); tdPct.textContent = `${Math.round(m.ratio * 100)}%`;
+    const tdFf = document.createElement('td'); tdFf.textContent = `${(m.fat_fraction * 100).toFixed(0)}%`;
+    tr.append(tdName, tdGen, tdPer, tdPct, tdFf);
     rowsEl.appendChild(tr);
   });
 
   const avg = items.reduce((s, m) => s + m.ratio, 0) / items.length;
-  infoEl.textContent = `${items.length} muscles · mean ${Math.round(avg * 100)}% of generic · σ0=${data.specific_tension_n_per_cm2} N/cm²`;
+  const meanFf = items.reduce((s, m) => s + m.fat_fraction, 0) / items.length;
+  infoEl.textContent = `${items.length} muscles · σ0 = ${data.specific_tension_n_per_cm2} N/cm²`;
+  summaryEl.textContent = `Mean: ${Math.round(avg * 100)}% of healthy avg · ${Math.round(meanFf * 100)}% fat`;
 }
 
 SIDES.forEach(s => {
@@ -162,6 +246,7 @@ document.getElementById('file').addEventListener('change', async e => {
   render();
 });
 window.addEventListener('resize', render);
+render();
 </script>
 </body>
 </html>

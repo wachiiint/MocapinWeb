@@ -17,7 +17,7 @@ rectangle "1. Pose2Sim\n2D pose to 3D markers" as pose #FFFFFF
 rectangle "2. Scaling\nResize generic skeleton" as scale #FFFFFF
 rectangle "3. Inverse Kinematics\nSolve joint angles" as ik #FFFFFF
 rectangle "4. Fmax\nSet muscle strength" as fmax #FFFFFF
-rectangle "5. Dynamics (planned)\nGRF & muscle forces" as grf #FAFAFA;line.dashed
+rectangle "5. Dynamics\nGRF & muscle forces" as grf #FFFFFF
 rectangle "6. DCR & Metrics (planned)\nStrain, ROM, timing" as metrics #FAFAFA;line.dashed
 
 data -down-> pose : .mp4, .toml

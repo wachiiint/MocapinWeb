@@ -1,0 +1,30 @@
+@startuml
+skinparam dpi 300
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 5
+skinparam ranksep 24
+skinparam nodesep 24
+skinparam defaultFontName "DejaVu Serif"
+skinparam defaultFontSize 11.5
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 9.5
+skinparam RectangleBorderColor #222222
+skinparam RectangleBorderThickness 1.0
+
+rectangle "Joint Angles\n(62 DOF, *_LSTM.mot)" as mot #F2F2F2
+rectangle "Personal / Scaled Model\n(*_personal.osim)" as osim #F2F2F2
+
+rectangle "1. Stage 5a: CoM GRF\nNewton-Euler + stance split" as track #FFFFFF
+rectangle "Ground Reaction Forces\n(grf.mot)" as grf #F2F2F2
+rectangle "2. Stage 5b: MocoInverse\n80 muscles (rigid tendons)" as inv #FFFFFF
+rectangle "Muscle Outputs\n(muscle_forces.sto,\nmuscle_activations.sto)" as out #F2F2F2
+
+mot -down-> track : filtered .mot
+osim -down-> track : CoM + foot spheres
+track -right-> grf : F_net split (L/R)
+grf -down-> inv : ExternalLoads
+mot -down-> inv : filtered .mot
+osim -down-> inv : personal Fmax\n(80 muscles)
+inv -left-> out : F_m(t), a_m(t)
+@enduml

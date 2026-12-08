@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dynamics viewer</title>
+  <style>
+    :root {
+      --bg: #ffffff; --panel: #f4f8fc; --fg: #0f172a; --muted: #475569; --grid: #e2e8f0;
+      --accent: #0b65ff; --r: #d9480f; --l: #0b65ff; --c: #1f8a5b; --warn: #c92a2a; --warn-bg: #fff5f5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318; --panel: #181b22; --fg: #f1f5f9; --muted: #94a3b8; --grid: #272c38;
+        --accent: #4c8dff; --r: #ff922b; --l: #4c8dff; --c: #51cf66; --warn: #ff6b6b; --warn-bg: #2b1619;
+      }
+    }
+    * { box-sizing: border-box; }
+    ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    body {
+      margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--fg); display: flex; flex-direction: column; height: 100vh;
+    }
+    header {
+      display: flex; gap: 10px; align-items: center; padding: 10px 16px; flex-wrap: wrap;
+      border-bottom: 1px solid var(--grid); background: var(--bg);
+    }
+    .file-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .file-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .tabs { display: flex; gap: 4px; }
+    .tabs button, .mini-btn {
+      border: 1px solid var(--grid); background: var(--bg); color: var(--fg);
+      padding: 5px 11px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+    }
+    .tabs button.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .warn {
+      color: var(--warn); background: var(--warn-bg); border: 1px solid var(--warn);
+      border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; display: none;
+    }
+    #info { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; font-size: 12px; }
+    .context {
+      padding: 8px 16px; font-size: 13px; color: var(--muted); background: var(--panel);
+      border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .context strong { color: var(--fg); }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; grid-template-rows: 1fr 270px; } }
+    .stage { position: relative; min-width: 0; min-height: 0; }
+    canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    .empty {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; pointer-events: none;
+    }
+    .empty-box {
+      max-width: 520px; width: 100%; padding: 20px 22px; border: 1px solid var(--grid);
+      border-radius: 14px; background: var(--panel);
+    }
+    .empty-box h2 { margin: 0 0 10px; font-size: 16px; }
+    .empty-box ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 6px; font-size: 13px; }
+    .empty-box code { color: var(--fg); font-weight: 600; }
+    aside {
+      border-left: 1px solid var(--grid); background: var(--panel); display: flex; flex-direction: column; min-height: 0;
+    }
+    .meter {
+      display: none; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--grid);
+      font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    .meter > div { flex: 1; }
+    .bar-bg { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+    .bar-fg { height: 100%; width: 0%; transition: width 40ms linear; }
+    .toolbar {
+      display: none; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--grid); align-items: center;
+    }
+    .toolbar input {
+      flex: 1; min-width: 0; padding: 5px 9px; border: 1px solid var(--grid); border-radius: 8px;
+      background: var(--bg); color: var(--fg); font: inherit; font-size: 12px;
+    }
+    .toolbar input::placeholder { color: var(--muted); }
+    .scroll { flex: 1; overflow-y: auto; scrollbar-color: var(--grid) transparent; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+    th:first-child, td:first-child { text-align: left; }
+    th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; z-index: 2; }
+    tr.item { cursor: pointer; }
+    tr.item:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    tr.hidden { opacity: 0.36; }
+    .name-row { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--fg); }
+    .sub-id { display: block; font-size: 11px; color: var(--muted); padding-left: 14px; }
+    .side-pill {
+      font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+      background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--fg);
+    }
+    .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    td.bar-cell { position: relative; }
+    td.bar-cell span { position: relative; z-index: 1; }
+    td.bar-cell i { position: absolute; right: 0; top: 4px; bottom: 4px; opacity: 0.16; pointer-events: none; border-radius: 2px; }
+  </style>
+</head>
+<body>
+<header>
+  <label class="file-btn">Open .mot / .sto<input type="file" id="file" accept=".mot,.sto"></label>
+  <div class="tabs" id="tabs"></div>
+  <span class="warn" id="warn"></span>
+  <span id="info">No file loaded</span>
+</header>
+<div class="context" id="context">
+  <span>Open an output file from <strong>target/muscle/</strong> to inspect forces or effort over time.</span>
+  <span id="summary"></span>
+</div>
+<main>
+  <div class="stage">
+    <canvas id="plot"></canvas>
+    <div class="empty" id="empty">
+      <div class="empty-box">
+        <h2>OpenSim Dynamics Viewer</h2>
+        <ul>
+          <li><code>grf.mot</code> — Foot push forces against the floor in Newtons.</li>
+          <li><code>muscle_forces.sto</code> — Tendon pulling tension in Newtons across 80 leg muscles.</li>
+          <li><code>muscle_activations.sto</code> — Muscle effort from 0% relaxed to 100% maximal drive.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <div class="meter" id="meter">
+      <div><div>Left Foot <b id="mlv">0 N</b></div><div class="bar-bg"><div class="bar-fg" id="mlb" style="background:var(--l)"></div></div></div>
+      <div><div>Right Foot <b id="mrv">0 N</b></div><div class="bar-bg"><div class="bar-fg" id="mrb" style="background:var(--r)"></div></div></div>
+    </div>
+    <div class="toolbar" id="toolbar">
+      <input type="search" id="search" placeholder="Filter muscle or ID...">
+      <button class="mini-btn" id="topBtn">Top 8</button>
+      <button class="mini-btn" id="clearBtn">Clear</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </aside>
+</main>
+<script>
+const SIDES = ['All', 'Right', 'Left'];
+const PALETTE = ['#d9480f', '#0b65ff', '#1f8a5b', '#862e9c', '#0ca678', '#e67700', '#c2255c', '#5c7cfa'];
+const GRF_LABELS = {
+  ground_force_r_vy: 'Vertical Push · Right Foot', ground_force_l_vy: 'Vertical Push · Left Foot',
+  ground_force_r_vx: 'Fore-Aft Shear · Right Foot', ground_force_l_vx: 'Fore-Aft Shear · Left Foot',
+  ground_force_r_vz: 'Side Shear · Right Foot', ground_force_l_vz: 'Side Shear · Left Foot',
+};
+const MUSCLE_NAMES = {
+  addbrev: 'Inner Thigh · Short Adductor', addlong: 'Inner Thigh · Long Adductor',
+  addmagDist: 'Inner Thigh · Great Adductor Distal', addmagIsch: 'Inner Thigh · Great Adductor Back',
+  addmagMid: 'Inner Thigh · Great Adductor Mid', addmagProx: 'Inner Thigh · Great Adductor Upper',
+  grac: 'Inner Thigh · Gracilis',
+  bflh: 'Outer Hamstring · Long Head', bfsh: 'Outer Hamstring · Short Head',
+  semimem: 'Inner Hamstring · Semimembranosus', semiten: 'Inner Hamstring · Semitendinosus',
+  recfem: 'Front Thigh · Rectus Femoris', vaslat: 'Outer Quad · Vastus Lateralis',
+  vasmed: 'Inner Quad · Vastus Medialis', vasint: 'Mid Quad · Vastus Intermedius',
+  glmax1: 'Glute Max · Upper', glmax2: 'Glute Max · Mid', glmax3: 'Glute Max · Lower',
+  glmed1: 'Side Hip · Glute Med Front', glmed2: 'Side Hip · Glute Med Mid', glmed3: 'Side Hip · Glute Med Back',
+  glmin1: 'Deep Hip · Glute Min Front', glmin2: 'Deep Hip · Glute Min Mid', glmin3: 'Deep Hip · Glute Min Back',
+  gasmed: 'Upper Calf · Inner Head', gaslat: 'Upper Calf · Outer Head', soleus: 'Lower Calf · Soleus',
+  tibant: 'Front Shin · Tibialis Anterior', tibpost: 'Deep Shin · Tibialis Posterior',
+  perlong: 'Outer Shin · Peroneus Longus', perbrev: 'Outer Shin · Peroneus Brevis',
+  edl: 'Front Shin · Toe Extensor', ehl: 'Front Shin · Big Toe Extensor',
+  fdl: 'Deep Calf · Toe Flexor', fhl: 'Deep Calf · Big Toe Flexor',
+  psoas: 'Hip Flexor · Psoas', iliacus: 'Hip Flexor · Iliacus',
+  sart: 'Front Thigh · Sartorius', tfl: 'Outer Hip · TFL', piri: 'Deep Hip · Piriformis',
+};
+const EXPLAIN = {
+  GRF: 'Ground reaction force in Newtons — how hard each foot pushes the floor. Standing uses roughly 700 N for a 70 kg person.',
+  'Muscle Forces': 'Tendon pulling force in Newtons — tension along each muscle tendon. Every 10 N equals roughly 1 kg of pull.',
+  Activations: 'Muscle activation in percent — neural drive from 0% relaxed to 100% maximal effort.',
+};
+
+const canvas = document.getElementById('plot');
+const ctx = canvas.getContext('2d');
+const tabsEl = document.getElementById('tabs');
+const theadEl = document.getElementById('thead');
+const rowsEl = document.getElementById('rows');
+const infoEl = document.getElementById('info');
+const warnEl = document.getElementById('warn');
+const meterEl = document.getElementById('meter');
+const toolbarEl = document.getElementById('toolbar');
+const emptyEl = document.getElementById('empty');
+const contextEl = document.getElementById('context');
+const summaryEl = document.getElementById('summary');
+const searchEl = document.getElementById('search');
+
+let sto = null;
+let side = 'All';
+let query = '';
+let hidden = new Set();
+let hoverIdx = null;
+
+function cleanRaw(raw) {
+  const m = raw.match(/\/forceset\/([^|/]+)/);
+  return m ? m[1] : raw;
+}
+
+function detectSide(id) {
+  if (id.endsWith('_r') || /_r_[vp]|ground_torque_r_/.test(id)) return 'Right';
+  if (id.endsWith('_l') || /_l_[vp]|ground_torque_l_/.test(id)) return 'Left';
+  return 'Other';
+}
+
+function plainLabel(id) {
+  if (GRF_LABELS[id]) return GRF_LABELS[id];
+  const stem = id.replace(/_[rl]$/, '');
+  return MUSCLE_NAMES[stem] || id;
+}
+
+function parseSto(text) {
+  const lines = text.split(/\r?\n/);
+  const endIdx = lines.findIndex(l => l.trim().toLowerCase() === 'endheader');
+  if (endIdx < 0 || !lines[endIdx + 1]) return null;
+  const rawNames = lines[endIdx + 1].trim().split(/\s+/).slice(1);
+  const rows = lines.slice(endIdx + 2).filter(l => l.trim()).map(l => l.trim().split(/\s+/).map(Number));
+  if (!rows.length) return null;
+  const times = rows.map(r => r[0]);
+
+  const isGrf = rawNames.some(n => n.startsWith('ground_force_'));
+  const isAct = rawNames.some(n => n.endsWith('/activation'));
+  const isForce = rawNames.some(n => n.endsWith('|tendon_force'));
+  const kind = isGrf ? 'GRF' : isAct ? 'Activations' : isForce ? 'Muscle Forces' : 'Signals';
+  const unit = isAct ? '%' : (isGrf || isForce ? 'N' : '');
+  const scale = isAct ? 100 : 1;
+
+  let series = rawNames.map((raw, c) => {
+    const id = cleanRaw(raw);
+    return { id, label: plainLabel(id), side: detectSide(id), vals: rows.map(r => r[c + 1] * scale) };
+  });
+  series = isGrf
+    ? series.filter(s => /^ground_force_[rl]_v[xyz]$/.test(s.id))
+    : series.sort((a, b) => Math.max(...b.vals) - Math.max(...a.vals));
+  return { kind, unit, times, series };
+}
+
+function visibleSeries() {
+  if (!sto) return [];
+  const q = query.trim().toLowerCase();
+  return sto.series.filter(s => {
+    if (side !== 'All' && s.side !== side) return false;
+    if (!q) return true;
+    return s.label.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+  });
+}
+
+function resetHidden() {
+  hidden.clear();
+  if (!sto) return;
+  if (sto.kind === 'GRF') {
+    sto.series.filter(s => !s.id.endsWith('_vy')).forEach(s => hidden.add(s.id));
+  } else {
+    visibleSeries().slice(8).forEach(s => hidden.add(s.id));
+  }
+}
+
+function colorFor(s, i, css) {
+  if (sto.kind === 'GRF') {
+    return s.side === 'Right' ? css.getPropertyValue('--r').trim() : css.getPropertyValue('--l').trim();
+  }
+  return PALETTE[i % PALETTE.length];
+}
+
+function fmtVal(v, unit) {
+  return unit === '%' ? `${v.toFixed(1)}%` : `${v.toFixed(1)} ${unit}`.trim();
+}
+
+function updateMeter() {
+  if (!sto || sto.kind !== 'GRF') { meterEl.style.display = 'none'; return; }
+  meterEl.style.display = 'flex';
+  const r = sto.series.find(s => s.id === 'ground_force_r_vy')?.vals || [0];
+  const l = sto.series.find(s => s.id === 'ground_force_l_vy')?.vals || [0];
+  const idx = hoverIdx ?? 0;
+  const rv = Math.max(0, r[idx] || 0), lv = Math.max(0, l[idx] || 0);
+  const cap = Math.max(1400, Math.min(5000, Math.max(...r, ...l)));
+  document.getElementById('mlv').textContent = `${lv.toFixed(0)} N`;
+  document.getElementById('mrv').textContent = `${rv.toFixed(0)} N`;
+  document.getElementById('mlb').style.width = `${Math.min(100, (lv / cap) * 100)}%`;
+  document.getElementById('mrb').style.width = `${Math.min(100, (rv / cap) * 100)}%`;
+}
+
+function renderTable() {
+  const css = getComputedStyle(document.documentElement);
+  const items = visibleSeries();
+  toolbarEl.style.display = sto && sto.kind !== 'GRF' ? 'flex' : 'none';
+  theadEl.textContent = '';
+  if (sto) {
+    const hr = document.createElement('tr');
+    for (const h of [sto.kind === 'GRF' ? 'Force Direction' : 'Muscle', 'Min', 'Peak', 'Mean']) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      hr.appendChild(th);
+    }
+    theadEl.appendChild(hr);
+  }
+  rowsEl.textContent = '';
+  const topMax = items.length ? Math.max(...items.map(s => Math.max(...s.vals)), 1) : 1;
+  const barCap = sto?.kind === 'Activations' ? 100 : topMax;
+
+  items.forEach((s, i) => {
+    const min = Math.min(...s.vals), max = Math.max(...s.vals);
+    const mean = s.vals.reduce((a, b) => a + b, 0) / (s.vals.length || 1);
+    const col = colorFor(s, i, css);
+    const pct = sto.kind === 'GRF' ? 0 : Math.min(100, Math.max(0, (max / barCap) * 100));
+
+    const tr = document.createElement('tr');
+    tr.className = 'item' + (hidden.has(s.id) ? ' hidden' : '');
+    tr.onclick = () => { hidden.has(s.id) ? hidden.delete(s.id) : hidden.add(s.id); draw(); renderTable(); };
+
+    const tdName = document.createElement('td');
+    const rowTop = document.createElement('div');
+    rowTop.className = 'name-row';
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    sw.style.background = col;
+    const lbl = document.createElement('span');
+    lbl.textContent = s.label;
+    rowTop.append(sw, lbl);
+    if (s.side !== 'Other' && sto.kind !== 'GRF') {
+      const pill = document.createElement('span');
+      pill.className = 'side-pill';
+      pill.textContent = s.side[0];
+      rowTop.appendChild(pill);
+    }
+    const sub = document.createElement('span');
+    sub.className = 'sub-id';
+    sub.textContent = hoverIdx != null ? `${s.id} · now ${fmtVal(s.vals[hoverIdx], sto.unit)}` : s.id;
+    tdName.append(rowTop, sub);
+
+    const tdMin = document.createElement('td');
+    tdMin.textContent = fmtVal(min, sto.unit);
+    const tdPeak = document.createElement('td');
+    tdPeak.className = 'bar-cell';
+    const bar = document.createElement('i');
+    bar.style.width = `${pct}%`;
+    bar.style.background = col;
+    const peakSpan = document.createElement('span');
+    peakSpan.textContent = fmtVal(max, sto.unit);
+    tdPeak.append(bar, peakSpan);
+    const tdMean = document.createElement('td');
+    tdMean.textContent = fmtVal(mean, sto.unit);
+
+    tr.append(tdName, tdMin, tdPeak, tdMean);
+    rowsEl.appendChild(tr);
+  });
+  updateMeter();
+}
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * devicePixelRatio; canvas.height = h * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  emptyEl.style.display = sto ? 'none' : 'flex';
+  if (!sto || !sto.times.length) { warnEl.style.display = 'none'; return; }
+
+  const css = getComputedStyle(document.documentElement);
+  const items = visibleSeries();
+  const active = items.filter(s => !hidden.has(s.id));
+  const vals = active.flatMap(s => s.vals);
+  let yMin = vals.length ? Math.min(...vals) : 0;
+  let yMax = vals.length ? Math.max(...vals) : 100;
+  const yPad = Math.max((yMax - yMin) * 0.08, 1);
+  yMin -= yPad; yMax += yPad;
+  if (sto.kind === 'Activations') { yMin = 0; yMax = Math.max(yMax, 10); }
+
+  const peakAbs = Math.max(0, ...sto.series.flatMap(s => s.vals));
+  if (sto.kind === 'GRF' && peakAbs > 5000) {
+    warnEl.style.display = 'inline-block';
+    warnEl.textContent = `Unphysical peak (${Math.round(peakAbs)} N) — Stage 5a did not converge`;
+  } else {
+    warnEl.style.display = 'none';
+  }
+
+  const pad = { l: 64, r: 18, t: 24, b: 32 };
+  const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+  const t0 = sto.times[0], t1 = sto.times[sto.times.length - 1];
+  const xOf = t => pad.l + ((t - t0) / (t1 - t0 || 1)) * pw;
+  const yOf = v => pad.t + (1 - (v - yMin) / (yMax - yMin || 1)) * ph;
+
+  ctx.strokeStyle = css.getPropertyValue('--grid'); ctx.fillStyle = css.getPropertyValue('--muted');
+  ctx.font = '11px system-ui'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = yMin + (i / 4) * (yMax - yMin), y = yOf(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+    ctx.fillText(sto.unit === '%' ? `${v.toFixed(0)}%` : `${v.toFixed(0)} ${sto.unit}`, 8, y + 4);
+  }
+  if (sto.kind === 'GRF' && yMax >= 700 && yMax <= 5000) {
+    ctx.save(); ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, yOf(700)); ctx.lineTo(w - pad.r, yOf(700)); ctx.stroke();
+    ctx.fillText('1x body weight (~700 N)', pad.l + 6, yOf(700) - 5);
+    ctx.restore();
+  }
+  ctx.fillText(`${t0.toFixed(2)} s`, pad.l, h - 8);
+  ctx.fillText(`${t1.toFixed(2)} s`, w - pad.r - 40, h - 8);
+
+  items.forEach((s, i) => {
+    if (hidden.has(s.id)) return;
+    ctx.strokeStyle = colorFor(s, i, css); ctx.lineWidth = 2;
+    ctx.beginPath();
+    s.vals.forEach((v, k) => k === 0 ? ctx.moveTo(xOf(sto.times[k]), yOf(v)) : ctx.lineTo(xOf(sto.times[k]), yOf(v)));
+    ctx.stroke();
+  });
+
+  if (hoverIdx != null && hoverIdx < sto.times.length) {
+    const x = xOf(sto.times[hoverIdx]);
+    ctx.strokeStyle = css.getPropertyValue('--fg'); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+    ctx.fillStyle = css.getPropertyValue('--fg');
+    ctx.fillText(`t = ${sto.times[hoverIdx].toFixed(2)} s`, Math.min(x + 6, w - 90), pad.t + 12);
+  }
+
+  const top = sto.series[0];
+  contextEl.firstElementChild.textContent = EXPLAIN[sto.kind] || '';
+  summaryEl.textContent = top ? `Top: ${top.label} · ${fmtVal(Math.max(...top.vals), sto.unit)}` : '';
+  infoEl.textContent = `${sto.kind} · ${items.length} signals · ${sto.times.length} frames · ${(t1 - t0).toFixed(2)} s`;
+}
+
+SIDES.forEach(s => {
+  const btn = document.createElement('button');
+  btn.textContent = s;
+  if (s === side) btn.className = 'active';
+  btn.onclick = () => {
+    side = s;
+    tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+    resetHidden(); draw(); renderTable();
+  };
+  tabsEl.appendChild(btn);
+});
+
+searchEl.addEventListener('input', () => { query = searchEl.value; draw(); renderTable(); });
+document.getElementById('topBtn').onclick = () => { resetHidden(); draw(); renderTable(); };
+document.getElementById('clearBtn').onclick = () => {
+  visibleSeries().forEach(s => hidden.add(s.id));
+  draw(); renderTable();
+};
+
+document.getElementById('file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  sto = parseSto(await file.text());
+  hoverIdx = null; query = ''; searchEl.value = '';
+  resetHidden(); draw(); renderTable();
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!sto?.times?.length) return;
+  const rect = canvas.getBoundingClientRect();
+  const frac = (e.clientX - rect.left - 64) / Math.max(rect.width - 82, 1);
+  hoverIdx = Math.max(0, Math.min(sto.times.length - 1, Math.round(frac * (sto.times.length - 1))));
+  draw(); renderTable();
+});
+canvas.addEventListener('pointerleave', () => { hoverIdx = null; draw(); renderTable(); });
+window.addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>

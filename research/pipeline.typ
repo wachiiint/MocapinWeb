@@ -39,7 +39,7 @@
 #align(center)[
   #text(size: 15.5pt, weight: "bold")[Markerless Motion Analysis: Research Pipeline]
   #v(0.5em)
-  #text(size: 10pt, fill: luma(80))[Technical Documentation · Stages 1–4]
+  #text(size: 10pt, fill: luma(80))[Technical Documentation · Stages 1–5]
 ]
 #v(1.0em)
 
@@ -47,7 +47,7 @@
 #v(-0.4em)
 #block(inset: (x: 1.4em))[
   #set text(size: 9.8pt)
-  This document describes the offline Python pipeline used to estimate 3D human motion and musculoskeletal loading from multi-camera video. Each stage runs as an independent script reading from `data/` and writing to `target/`. The sections below cover the full dataflow and the four implemented stages: Pose2Sim, Scaling, Inverse Kinematics, and Fmax.
+  This document describes the offline Python pipeline used to estimate 3D human motion and musculoskeletal loading from multi-camera video. Each stage runs as an independent script reading from `data/` and writing to `target/`. The sections below cover the full dataflow and the five implemented stages: Pose2Sim, Scaling, Inverse Kinematics, Fmax, and Musculoskeletal Dynamics.
 ]
 #v(0.6em)
 
@@ -202,3 +202,35 @@ When no MRI manifest is provided, `fmax.py` skips the update, keeps the model's 
 ) <tab-fmax>
 
 On the example manifest in `config/mri_manifest.example.json` (12 bilateral MRI muscles mapped to 16 OpenSim heads), `recfem_r` drops from 2191.7 N generic to 1052.3 N (48%, fat fraction 16%), and `gluteus_maximus_r` conserves its 660 $"cm"^3$ total volume across `glmax1_r`, `glmax2_r`, and `glmax3_r` at 52% of generic strength. Generic versus personalized muscle strengths and fat fractions can be inspected in `viewer/fmax.html`.
+
+= Musculoskeletal Dynamics (GRF and Muscle Forces)
+
+Inverse Kinematics recovers joint angles without knowing the forces under the feet or inside each muscle. Because the camera setup has no force plates, `dynamics.py` runs two steps in sequence: first estimating 3D ground reaction forces (GRFs) from whole-body center-of-mass (CoM) acceleration and stance-foot heights, then solving muscle redundancy across the 80 lower-limb muscles using OpenSim `MocoInverse` and the subject's personalized `Fmax` values (@fig-dynamics).
+
+#figure(
+  image("diagrams/dynamics.png", width: 98%),
+  caption: [Dataflow inside `dynamics.py`, estimating GRFs from CoM Newton--Euler dynamics followed by lower-limb muscle forces (`MocoInverse`) into native OpenSim `.mot` and `.sto` files.],
+) <fig-dynamics>
+
+The script runs two steps inside the `.venv/pose` environment:
+
++ *Stage 5a: CoM Newton--Euler GRF (`estimate_grf`).* From the 6 Hz-filtered IK trajectory on the scaled/personalized model, the script computes whole-body CoM acceleration $bold(a)_"CoM" (t)$ and the net external force required by Newton's second law, $bold(F)_"net" (t) = m (bold(a)_"CoM" (t) - bold(g))$ (clamping vertical force at zero). At each frame, the lowest foot contact sphere height ($y_r$, $y_l$) splits $bold(F)_"net"$ smoothly across the right and left stance feet (`calcn_r`, `calcn_l`) with soft-min center-of-pressure coordinates into `grf.mot`.
++ *Stage 5b: Muscle force solve (`MocoInverse`).* Using `grf.mot` as `ExternalLoads` on `calcn_r` and `calcn_l`, `MocoInverse` prescribes the filtered IK kinematics on the personalized model (80 lower-limb `DeGrooteFregly2016Muscle` actuators with rigid tendons and fiber damping `0.01`, keeping `patellofemoral_r/l` intact for quadriceps wrapping, plus lumbar/arm torque actuators and 25 N·m lower-limb reserves) and minimizes squared muscle activations plus reserve effort:
+  $ min quad sum_(m=1)^(80) integral a_m (t)^2 d t + w_"res" sum_r integral u_r (t)^2 d t $
+
+== Interface and Demo Result
+
+@tab-dynamics summarizes the script interface. If `*_personal.osim` is absent (for example, if Stage 4 was skipped), `dynamics.py` automatically falls back to the scaled `*_LSTM.osim` with generic `Fmax`.
+
+#figure(
+  booktabs(
+    ([Field], [Details]),
+    ([Script], [`src/muscle/dynamics.py`]),
+    ([Inputs], [`target/kinematics/*_personal.osim` (or `*_LSTM.osim`) and `*_LSTM.mot`]),
+    ([Outputs], [`target/muscle/grf.mot`, `muscle_forces.sto`, `muscle_activations.sto`]),
+    ([Arguments], [`--target` (default `target/`), `--mesh-interval` (default `0.04` s)]),
+  ),
+  caption: [Interface summary for the Musculoskeletal Dynamics stage.],
+) <tab-dynamics>
+
+Temporary `ExternalLoads` XMLs and stray `opensim.log` files are deleted after execution, and OpenSim/IPOPT logs append to `target/logs.txt`. On the 96-frame (1.58 s) four-camera MRI demo trial (`--mesh-interval 0.04`), Stage 5a completes in under 1 s with total vertical GRF between 478.0 N and 876.6 N (mean 689.8 N, active across all 96 frames), and Stage 5b `MocoInverse` converges in 20 IPOPT iterations (~46 s) with peak lower-limb muscle forces up to 1821.4 N (`semimem_l`) and 1532.2 N (`vaslat_l`). Curves for GRFs, muscle forces, and activations can be inspected directly in `viewer/dynamics.html` or OpenSim GUI.
